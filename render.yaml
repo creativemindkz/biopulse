@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: biopulse-kz
+    runtime: static
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: mkdir -p public && cp index.html app.js catalog.json news.json public/
+    staticPublishPath: ./public
+    headers:
+      - path: /news.json
+        name: Cache-Control
+        value: no-cache
