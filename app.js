@@ -6,19 +6,23 @@ const key=x=>x.url||(x.id===0?'0Редактирование генома':x.b+x
 let saved=new Set(),data=[],topics=[],news=[],tab=0,id=0
 try{saved=new Set(JSON.parse(localStorage.bpSaved||'[]'))}catch{}
 const mark=x=>'<button class="fav" data-save="'+x.id+'" aria-label="Закладка" aria-pressed="'+saved.has(key(x))+'">'+(saved.has(key(x))?'★':'☆')+'</button>'
-const link=x=>x.url&&/^https:\/\//.test(x.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(x.source||'Сайт университета')+'</a>':''
+function link(x){
+ const links=x.links || [[x.source,x.url]]
+ return links.filter(([,url])=>/^https:\/\//.test(url)).map(([label,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a>').join(' · ')
+}
 function select(i){
  id=i
  const x=data[i]
  document.querySelectorAll('.it').forEach(b=>b.classList.toggle('on',+b.dataset.topic===i))
- const related=news.find(t=>t.g===({0:'Геном',1:'Белки',7:'Мозг',10:'Экология'})[i])
+ const related=news.find(t=>t.url!==x.links?.[0]?.[1]&&t.g===({0:'Геном',1:'Белки',7:'Мозг',8:'Еда',9:'Ферментация',10:'Растения'})[i])
  const terms=data.filter(t=>t.b===5&&[...x.k.split(', '),x.n,x.more].some(k=>k.toLowerCase().includes(t.n.split(' (')[0].toLowerCase()))).slice(0,3)
  $('#det').innerHTML='<div class="hd"><span class="ic" style="font-size:25px">'+x.emoji+'</span><div><h2>'+esc(x.n)+'</h2><small>'+esc(x.k)+'</small></div>'+mark(x)+'</div>'+
  '<div class="sp" title="Ориентир для отдельных применений технологии">'+stages.map((s,j)=>'<span class="'+(j<=x.stage?'on ':'')+(j===x.stage?'cur':'')+'">'+s+'</span>').join('')+'</div>'+
  '<div class="two"><p><span class="lb">Что это</span>'+esc(x.d)+'</p><p class="why"><span class="lb">Как это работает</span>'+esc(x.more)+'</p></div>'+
+ (x.example?'<section class="practice"><span class="lb">На практике · '+esc(x.place)+'</span><p>'+esc(x.example)+'</p>'+link(x)+'</section>':'')+
  (related?'<div class="related"><span class="lb">По теме · '+date(related)+'</span><b>'+esc(related.n)+'</b><p>'+esc(related.d)+' '+link(related)+'</p></div>':'')+
  '<details><summary>'+esc(x.q)+'</summary>'+esc(x.ans)+'</details>'+
- '<div class="nw"><span class="lb">Коротко о терминах</span>'+ (terms.length?terms:[data.find(t=>t.b===5&&t.n===['Ген','Белок','мРНК','CAR-T','Ксенотрансплантация','Геном','Белок','Ген','Белок','Белок','Ген','Белок'][i])]).filter(Boolean).map(t=>'<p><b>'+esc(t.n)+'</b>'+esc(t.d)+'</p>').join('')+'</div>'
+ '<div class="nw"><span class="lb">Коротко о терминах</span>'+ (terms.length?terms:[data.find(t=>t.b===5&&t.n===['Ген','Белок','мРНК','CAR-T','Ксенотрансплантация','Геном','Белок','Ген','Белок','Белок','Ген','Белок'][i])]).filter(Boolean).map(t=>'<p><b>'+esc(t.n)+'</b>'+esc(t.d)+' '+link(t)+'</p>').join('')+'</div>'
  $('#det').scrollTop=0
 }
 function home(){
@@ -40,7 +44,7 @@ function go(t){
  $('#other').classList.toggle('on',!!t)
  if(!t)return
  $('#other h2').textContent=tabs[t]
- rows=data.filter(x=>t===7? [x.n,x.d,x.more,x.k,x.g,x.source].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()):t===6?saved.has(key(x)):x.b===t)
+ rows=data.filter(x=>t===7? [x.n,x.d,x.more,x.k,x.g,x.source,x.example,x.place].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()):t===6?saved.has(key(x)):x.b===t)
  if(t===5)rows.sort((a,b)=>a.n.localeCompare(b.n,'ru'))
  $('select').innerHTML=['Все',...new Set(rows.map(x=>x.g))].map(g=>'<option>'+esc(g)+'</option>').join('')
  draw()
@@ -48,7 +52,7 @@ function go(t){
 function draw(){
  const items=rows.filter(x=>$('select').value==='Все'||x.g===$('select').value)
  $('#count').textContent='Найдено: '+items.length
- $('.cg').innerHTML=items.map(x=>'<article class="pan" id="a'+x.id+'"><div class="line"><div><div class="kw">'+esc(x.g)+(x.date?' · '+date(x):'')+'</div><h3>'+esc(x.n)+'</h3></div>'+mark(x)+'</div><p>'+esc(x.d)+'</p>'+(x.b===0?'<button class="text" data-topic="'+x.id+'">Открыть тему</button>':x.more?'<p>'+esc(x.more)+'</p>':'')+link(x)+'</article>').join('')||(tab===6?'Нажмите ☆ рядом с материалом, чтобы сохранить его в этом браузере.':'Совпадений нет.')
+ $('.cg').innerHTML=items.map(x=>'<article class="pan" id="a'+x.id+'"><div class="line"><div><div class="kw">'+esc(x.g)+(x.date?' · '+date(x):'')+'</div><h3>'+esc(x.n)+'</h3></div>'+mark(x)+'</div><p>'+esc(x.d)+'</p>'+(x.b===0?'<button class="text" data-topic="'+x.id+'">Открыть тему</button>':x.more?'<p>'+esc(x.more)+'</p>':'')+(x.b?link(x):'')+'</article>').join('')||(tab===6?'Нажмите ☆ рядом с материалом, чтобы сохранить его в этом браузере.':'Совпадений нет.')
  $('#other').scrollTop=0
 }
 document.addEventListener('click',e=>{
