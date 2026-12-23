@@ -36,6 +36,23 @@ function home(){
  select(id)
 }
 let rows=[]
+const subject=$('select')
+subject.insertAdjacentHTML('afterend',
+ '<select id="region" aria-label="Регион" hidden></select>'+
+ '<select id="country" aria-label="Страна" hidden></select>'+
+ '<button class="text" id="resetGeo" hidden>Сбросить</button>')
+const region=$('#region'),country=$('#country'),resetGeo=$('#resetGeo')
+function options(el,label,values){
+ el.innerHTML='<option value="">'+label+'</option>'+[...new Set(values)].sort((a,b)=>a.localeCompare(b,'ru')).map(v=>'<option>'+esc(v)+'</option>').join('')
+ el.value=''
+}
+function updateCountries(){
+ const names=rows.flatMap(x=>Object.entries(x.geo||{}).filter(([,area])=>!region.value||area===region.value).map(([name])=>name))
+ options(country,'Все страны',names)
+}
+region.onchange=()=>{updateCountries();draw()}
+country.onchange=draw
+resetGeo.onclick=()=>go(2)
 function go(t){
  tab=t
  if(t!==7)$('#q').value=''
@@ -44,15 +61,26 @@ function go(t){
  $('#other').classList.toggle('on',!!t)
  if(!t)return
  $('#other h2').textContent=tabs[t]
- rows=data.filter(x=>t===7? [x.n,x.d,x.more,x.k,x.g,x.source,x.example,x.place].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()):t===6?saved.has(key(x)):x.b===t)
+ rows=data.filter(x=>t===7? [x.n,x.d,x.more,x.k,x.g,x.source,x.example,x.place,...Object.values(x.geo||{})].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()):t===6?saved.has(key(x)):x.b===t)
  if(t===5)rows.sort((a,b)=>a.n.localeCompare(b.n,'ru'))
- $('select').innerHTML=['Все',...new Set(rows.map(x=>x.g))].map(g=>'<option>'+esc(g)+'</option>').join('')
+ region.hidden=country.hidden=resetGeo.hidden=t!==2
+ if(t===2){
+  rows.sort((a,b)=>a.n.localeCompare(b.n,'ru'))
+  options(region,'Все регионы',rows.flatMap(x=>Object.values(x.geo||{})))
+  updateCountries()
+ }
+ options(subject,t===2?'Все направления':'Все',rows.map(x=>x.g))
  draw()
 }
 function draw(){
- const items=rows.filter(x=>$('select').value==='Все'||x.g===$('select').value)
- $('#count').textContent='Найдено: '+items.length
- $('.cg').innerHTML=items.map(x=>'<article class="pan" id="a'+x.id+'"><div class="line"><div><div class="kw">'+esc(x.g)+(x.date?' · '+date(x):'')+'</div><h3>'+esc(x.n)+'</h3></div>'+mark(x)+'</div><p>'+esc(x.d)+'</p>'+(x.b===0?'<button class="text" data-topic="'+x.id+'">Открыть тему</button>':x.more?'<p>'+esc(x.more)+'</p>':'')+(x.b?link(x):'')+'</article>').join('')||(tab===6?'Нажмите ☆ рядом с материалом, чтобы сохранить его в этом браузере.':'Совпадений нет.')
+ const items=rows.filter(x=>{
+  if(subject.value&&x.g!==subject.value)return false
+  if(tab!==2||(!region.value&&!country.value))return true
+  return Object.entries(x.geo||{}).some(([name,area])=>
+   (!region.value||area===region.value)&&(!country.value||name===country.value))
+ })
+ $('#count').textContent=tab===2?'Компаний: '+items.length+' из '+rows.length:'Найдено: '+items.length
+ $('.cg').innerHTML=items.map(x=>'<article class="pan" id="a'+x.id+'"><div class="line"><div><div class="kw">'+esc(x.g)+(x.date?' · '+date(x):'')+'</div><h3>'+esc(x.n)+'</h3></div>'+mark(x)+'</div><p>'+esc(x.d)+'</p>'+(x.b===0?'<button class="text" data-topic="'+x.id+'">Открыть тему</button>':x.more?'<p>'+esc(x.more)+'</p>':'')+(x.b?link(x):'')+'</article>').join('')||(tab===6?'Нажмите ☆ рядом с материалом, чтобы сохранить его в этом браузере.':tab===2?'По этим условиям компаний пока нет. Измените фильтры или нажмите «Сбросить».':'Совпадений нет.')
  $('#other').scrollTop=0
 }
 document.addEventListener('click',e=>{
@@ -69,7 +97,7 @@ document.addEventListener('click',e=>{
  if(tab===6)go(6)
  }
 })
-$('select').onchange=draw
+subject.onchange=draw
 $('#q').oninput=()=>go($('#q').value.trim()?7:0)
 const read=async url=>{const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw Error();return r.json()}
 Promise.all([read('catalog.json'),read('news.json')]).then(([a,n])=>{
